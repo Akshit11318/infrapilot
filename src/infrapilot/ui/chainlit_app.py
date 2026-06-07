@@ -16,7 +16,7 @@ from typing import Any
 import chainlit as cl
 from anthropic import AsyncAnthropic
 
-from infrapilot.agent.events import Notice, TextDelta, ToolCallEnd, ToolCallStart
+from infrapilot.agent.events import Done, Notice, TextDelta, ToolCallEnd, ToolCallStart
 from infrapilot.agent.loop import AgentLoop
 from infrapilot.backends.portainer_backend import PortainerBackend
 from infrapilot.config import get_settings
@@ -34,6 +34,24 @@ WELCOME = (
     "I gather evidence from Portainer (Docker + Kubernetes), explain the root cause with "
     "citations, and recommend a fix. I'm read-only."
 )
+
+# Friendly, distinct labels for tool calls so the timeline reads like an action log
+# ("Inspecting · crashloop") instead of repeated raw "Used inspect_workload" rows.
+_TOOL_LABELS = {
+    "list_environments": "Listing environments",
+    "list_workloads": "Listing workloads",
+    "inspect_workload": "Inspecting",
+    "get_workload_logs": "Reading logs",
+    "get_workload_stats": "Reading stats",
+    "get_recent_events": "Checking recent events",
+    "list_images": "Listing images",
+}
+
+
+def _tool_label(name: str, args: dict[str, Any]) -> str:
+    base = _TOOL_LABELS.get(name, name)
+    target = args.get("ref") or args.get("namespace")
+    return f"{base} · {target}" if target else base
 
 
 @cl.on_chat_start
@@ -99,7 +117,7 @@ async def on_message(message: cl.Message) -> None:
             await current_msg.stream_token(event.text)
         elif isinstance(event, ToolCallStart):
             await _finalize()
-            step = cl.Step(name=event.name, type="tool")
+            step = cl.Step(name=_tool_label(event.name, event.arguments), type="tool")
             step.input = json.dumps(event.arguments, indent=2) if event.arguments else "{}"
             await step.send()
             steps[event.id] = step
@@ -112,6 +130,18 @@ async def on_message(message: cl.Message) -> None:
                 await ended.update()
         elif isinstance(event, Notice):
             await cl.Message(content=event.message, author="InfraPilot").send()
+        elif isinstance(event, Done):
+            total_in = event.input_tokens + event.cache_read_tokens
+            if total_in or event.output_tokens:
+                await _finalize()
+                await cl.Message(
+                    content=(
+                        f"🔢 *{total_in:,} input tokens "
+                        f"({event.cache_read_tokens:,} cached) · "
+                        f"{event.output_tokens:,} output*"
+                    ),
+                    author="InfraPilot",
+                ).send()
 
     try:
         new_history = await loop.run(message.content, history, on_event)

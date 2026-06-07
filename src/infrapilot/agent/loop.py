@@ -54,6 +54,7 @@ class AgentLoop:
         messages: list[dict[str, Any]] = [*history, {"role": "user", "content": user_message}]
 
         final_stop = "end_turn"
+        usage_in = usage_out = usage_cache = 0
         for _ in range(self.settings.max_iterations):
             # Built as a dict so the SDK's typed-kwarg validation doesn't reject our
             # (runtime-valid) dict shapes for system/tools/messages.
@@ -76,6 +77,11 @@ class AgentLoop:
                 resp = await stream.get_final_message()
 
             self._log_usage(resp)
+            u = getattr(resp, "usage", None)
+            if u is not None:
+                usage_in += int(getattr(u, "input_tokens", 0) or 0)
+                usage_out += int(getattr(u, "output_tokens", 0) or 0)
+                usage_cache += int(getattr(u, "cache_read_input_tokens", 0) or 0)
             messages.append({"role": "assistant", "content": resp.content})
             stop = resp.stop_reason or "end_turn"
 
@@ -108,7 +114,7 @@ class AgentLoop:
             await on_event(Notice("Reached the maximum number of reasoning steps for this turn."))
             final_stop = "max_iterations"
 
-        await on_event(Done(final_stop))
+        await on_event(Done(final_stop, usage_in, usage_out, usage_cache))
         return messages
 
     async def _dispatch(self, block: Any, on_event: OnEvent) -> dict[str, Any]:

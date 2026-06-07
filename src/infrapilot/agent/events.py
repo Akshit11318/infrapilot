@@ -41,9 +41,12 @@ class Notice:
 
 @dataclass
 class Done:
-    """The run finished."""
+    """The run finished (carries cumulative token usage for the turn)."""
 
     stop_reason: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
 
 
 AgentEvent = TextDelta | ToolCallStart | ToolCallEnd | Notice | Done
