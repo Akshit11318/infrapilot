@@ -13,3 +13,6 @@ node_modules/
 eval-report.md
 .chainlit/translations/
 .files/
+
+# Local-only project context / handoff notes
+CLAUDE.md
