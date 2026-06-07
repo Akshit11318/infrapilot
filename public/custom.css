@@ -1,0 +1,27 @@
+/* InfraPilot chat theme (loaded by Chainlit via [UI].custom_css). */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* Blue primary accent (shadcn HSL triplets). */
+:root,
+.dark {
+  --primary: 217 91% 60%;
+  --primary-foreground: 0 0% 100%;
+}
+
+/* A nicer, slightly smaller font across the app. */
+#root,
+#root * {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important;
+}
+#root {
+  font-size: 14px;
+}
+
+/* Hide the external "Built with Chainlit" branding/watermark. */
+a[href*='chainlit.io'],
+a[href*='chainlit'],
+#watermark,
+.watermark {
+  display: none !important;
+}

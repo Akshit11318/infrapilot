@@ -138,7 +138,9 @@ async def ensure_session(
     # Portainer's CSRF protection rejects state-changing POSTs (e.g. minting an API token)
     # without a same-origin Referer header, so set one on the bootstrap client.
     headers = {"Referer": f"{base}/"}
-    async with httpx.AsyncClient(base_url=base, verify=verify, timeout=20.0, headers=headers) as http:
+    async with httpx.AsyncClient(
+        base_url=base, verify=verify, timeout=20.0, headers=headers
+    ) as http:
         await _wait_until_up(http, retries=retries, delay=delay)
         if cached and await _key_works(http, cached):
             log.info("reusing cached portainer api key")

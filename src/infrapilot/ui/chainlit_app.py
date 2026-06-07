@@ -78,18 +78,27 @@ async def on_message(message: cl.Message) -> None:
         return
 
     history: list[dict[str, Any]] = cl.user_session.get("history") or []
-    answer = cl.Message(content="")
-    answer_started = False
     steps: dict[str, cl.Step] = {}
+    # One message per assistant turn. Reset it when a tool call starts so the tool Step —
+    # and the post-tool answer — render in chronological order (answer AFTER the tool call),
+    # instead of one bubble created at the first token sitting above every step.
+    current_msg: Any = None
+
+    async def _finalize() -> None:
+        nonlocal current_msg
+        if current_msg is not None:
+            await current_msg.update()
+            current_msg = None
 
     async def on_event(event: object) -> None:
-        nonlocal answer_started
+        nonlocal current_msg
         if isinstance(event, TextDelta):
-            if not answer_started:
-                await answer.send()
-                answer_started = True
-            await answer.stream_token(event.text)
+            if current_msg is None:
+                current_msg = cl.Message(content="", author="InfraPilot")
+                await current_msg.send()
+            await current_msg.stream_token(event.text)
         elif isinstance(event, ToolCallStart):
+            await _finalize()
             step = cl.Step(name=event.name, type="tool")
             step.input = json.dumps(event.arguments, indent=2) if event.arguments else "{}"
             await step.send()
@@ -102,7 +111,7 @@ async def on_message(message: cl.Message) -> None:
                     ended.is_error = True
                 await ended.update()
         elif isinstance(event, Notice):
-            await cl.Message(content=event.message).send()
+            await cl.Message(content=event.message, author="InfraPilot").send()
 
     try:
         new_history = await loop.run(message.content, history, on_event)
@@ -112,5 +121,4 @@ async def on_message(message: cl.Message) -> None:
         await cl.Message(content=f"⚠️ Something went wrong while investigating: `{exc}`").send()
         return
 
-    if answer_started:
-        await answer.update()
+    await _finalize()

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="146" height="28" viewBox="0 0 146 28">
+  <g fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 18a8 8 0 0 1 8 8"/>
+    <path d="M4 11a15 15 0 0 1 15 15"/>
+  </g>
+  <circle cx="5" cy="25" r="1.7" fill="#60a5fa"/>
+  <text x="26" y="20" font-family="Inter, system-ui, sans-serif" font-size="16" font-weight="700" fill="#e5e7eb">InfraPilot</text>
+</svg>
