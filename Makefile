@@ -1,8 +1,16 @@
-.PHONY: install fmt lint type test check run up down lab-up lab-down k8s-up k8s-down eval
+.PHONY: install fmt lint type test check run up down lab-up lab-down k8s-up k8s-down eval demo-up demo-down
 
 LAB_COMPOSE := -p infrapilot-lab -f src/infrapilot/evals/lab/docker-compose.lab.yml
+DEMO_COMPOSE := -p infrapilot-incidents -f docker-compose.demo.yml
 K8S_DIR := src/infrapilot/evals/lab/k8s
 K3D_CLUSTER := infrapilot-demo
+
+demo-up:
+	docker compose $(DEMO_COMPOSE) up -d
+	@echo "Demo incidents up: payments-api, cache-worker, report-generator, auth-service, gateway."
+
+demo-down:
+	docker compose $(DEMO_COMPOSE) down
 
 install:
 	uv sync --all-extras

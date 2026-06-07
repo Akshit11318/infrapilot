@@ -18,12 +18,24 @@ engineering effort goes where it matters: the **agent layer**.
 
 ---
 
-## Example: a real diagnosis
+## Example — triage a whole environment
+
+**Prompt:** *"Triage my Docker environment — which containers are failing or unhealthy, and
+what's the root cause of each?"*
+
+InfraPilot lists every workload, drills into each abnormal one, and returns a triage — each
+row backed by the exact status field + log line, with a labeled (not executed) fix:
+
+| Container | State | Restarts | Root cause |
+|---|---|---|---|
+| `payments-api` | Restarting | 5 | Missing env `DATABASE_URL` — `FATAL` at startup, `exit_code=1` |
+| `cache-worker` | Restarting | 7 | **OOMKilled** — leak exceeds the 64 MiB limit, `exit_code=137` |
+| `gateway` | Restarting | — | `listen tcp :8080: bind: address already in use`, `exit_code=1` |
+| `auth-service` | Running, **unhealthy** | 0 | Healthcheck hardcoded to fail (the DB itself is ready) |
+
+### …and a focused deep-dive
 
 **Prompt:** *"Why does the payments-api container keep restarting?"*
-
-InfraPilot autonomously runs `list_environments → list_workloads → inspect_workload →
-get_recent_events → get_workload_logs`, then answers:
 
 > **Root cause** — `payments-api` is crash-looping because the required `DATABASE_URL`
 > environment variable is not set; the app logs a fatal error at startup and exits, repeatedly.
@@ -109,23 +121,27 @@ offline) and `make run` (Chainlit on :8501). Optional Kubernetes demo: `make k8s
 
 ## Record the demo
 
-The `payments-api` demo issue (a container crash-looping on a missing `DATABASE_URL`):
+Bring up the demo "incident wall" — five realistically-named services, each broken a
+different way (defined in `docker-compose.demo.yml`):
 
 ```bash
-docker run -d --name payments-api --restart always ubuntu:22.04 \
-  bash -lc "echo 'starting payments-api v2.3.1'; sleep 2; \
-            echo 'FATAL: required environment variable DATABASE_URL is not set' >&2; exit 1"
+make lab-down   # optional: hide the generic eval-lab containers for a clean demo
+make demo-up    # payments-api · cache-worker · report-generator · auth-service · gateway
 ```
 
-Then open `http://localhost:8080`, open the InfraPilot chat (bottom-right launcher), and ask:
+Open `http://localhost:8080`, open the InfraPilot chat (bottom-right launcher), and ask the
+triage prompt (for breadth) or a single deep-dive:
 
+> **Triage my Docker environment — which containers are failing or unhealthy, and what's the
+> root cause of each?**
+>
 > **Why does the payments-api container keep restarting?**
 
 Record the panel with a GIF tool — on Linux [Peek](https://github.com/phw/peek)
 (`sudo apt install peek`) is simplest; macOS [Kap](https://getkap.co/); Windows
 [ScreenToGif](https://www.screentogif.com/). Capture from typing the prompt through the final
-answer (~20s), save it as **`assets/demo.gif`**, and it renders at the top of this README.
-Clean up with `docker rm -f payments-api`.
+answer, save it as **`assets/demo.gif`**, and it renders at the top of this README. Tear the
+demo down with `make demo-down`.
 
 ## How grounding works
 

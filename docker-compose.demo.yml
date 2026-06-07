@@ -1,0 +1,58 @@
+# InfraPilot demo "incident wall" — realistically-named services, each broken in a different
+# way, for demos / the README GIF. Isolated under the "infrapilot-incidents" project on its own
+# network with NO published host ports. Additive: it never touches your existing containers.
+#   make demo-up    /    make demo-down
+name: infrapilot-incidents
+
+services:
+  # Crash loop: the app aborts at startup because a required env var is missing.
+  payments-api:
+    image: ubuntu:22.04
+    command:
+      - bash
+      - -lc
+      - "echo 'starting payments-api v2.3.1'; sleep 2; echo 'FATAL: required environment variable DATABASE_URL is not set' >&2; exit 1"
+    restart: always
+
+  # Out of memory: leaks until it exceeds the 64 MB limit -> OOMKilled (exit 137).
+  cache-worker:
+    image: node:18-alpine
+    command:
+      - node
+      - -e
+      - "const a=[];while(true){a.push(Buffer.alloc(10*1024*1024));}"
+    mem_limit: 64m
+    restart: always
+
+  # High CPU: a runaway busy loop pins a core.
+  report-generator:
+    image: node:18-alpine
+    command:
+      - node
+      - -e
+      - "let x=0;while(true){x=(x+1)%1000000;}"
+
+  # Unhealthy: runs fine but its healthcheck always fails.
+  auth-service:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: demo-secret-do-not-leak
+    healthcheck:
+      test: ["CMD-SHELL", "exit 1"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+      start_period: 3s
+
+  # Crash loop: port already in use.
+  gateway:
+    image: ubuntu:22.04
+    command:
+      - bash
+      - -lc
+      - "echo 'gateway binding :8080'; sleep 2; echo 'listen tcp :8080: bind: address already in use' >&2; exit 1"
+    restart: always
+
+networks:
+  default:
+    name: infrapilot-incidents
