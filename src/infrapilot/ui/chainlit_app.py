@@ -97,18 +97,17 @@ async def on_message(message: cl.Message) -> None:
 
     history: list[dict[str, Any]] = cl.user_session.get("history") or []
     steps: dict[str, cl.Step] = {}
-    # Show tool steps live, but hold the prose: buffer text and reset it whenever a new tool
-    # batch starts, so only the FINAL answer (text after the last tool call) is rendered —
-    # once, after all tools complete. No token streaming -> a clean, synchronous result.
     answer = ""
-    status: Any = None
+    usage = {"input": 0, "output": 0, "cached": 0}
 
     async def on_event(event: object) -> None:
-        nonlocal answer, status
+        nonlocal answer
         if isinstance(event, TextDelta):
-            answer += event.text
+            answer += event.text  # buffered; only the post-last-tool text is the final answer
         elif isinstance(event, ToolCallStart):
-            answer = ""  # discard inter-step narration; keep only the final answer
+            answer = ""
+            # Created inside the parent "Investigating" step (below) so tool calls nest
+            # together and render BEFORE the answer, not clumped under it at the end.
             step = cl.Step(name=_tool_label(event.name, event.arguments), type="tool")
             step.input = json.dumps(event.arguments, indent=2) if event.arguments else "{}"
             await step.send()
@@ -123,32 +122,34 @@ async def on_message(message: cl.Message) -> None:
         elif isinstance(event, Notice):
             await cl.Message(content=event.message, author="InfraPilot").send()
         elif isinstance(event, Done):
-            if status is not None:
-                await status.remove()
-                status = None
-            if answer.strip():
-                await cl.Message(content=answer, author="InfraPilot").send()
-            total_in = event.input_tokens + event.cache_read_tokens
-            if total_in or event.output_tokens:
-                await cl.Message(
-                    content=(
-                        f"🔢 *{total_in:,} input tokens "
-                        f"({event.cache_read_tokens:,} cached) · "
-                        f"{event.output_tokens:,} output*"
-                    ),
-                    author="InfraPilot",
-                ).send()
+            usage["input"] = event.input_tokens + event.cache_read_tokens
+            usage["output"] = event.output_tokens
+            usage["cached"] = event.cache_read_tokens
 
-    # Blinking "working" indicator (orange caret) shown until the answer is ready.
+    # Blinking "working" caret while we investigate.
     status = cl.Message(
         content='<span class="ip-blink">▍ investigating…</span>', author="InfraPilot"
     )
     await status.send()
     try:
-        new_history = await loop.run(message.content, history, on_event)
+        # One parent step holds all the tool calls, so they render together ABOVE the answer.
+        async with cl.Step(name="Investigating", type="tool"):
+            new_history = await loop.run(message.content, history, on_event)
         cl.user_session.set("history", new_history)
     except Exception as exc:  # noqa: BLE001 - report instead of dropping the turn
         log.warning("agent run failed", error=str(exc))
-        if status is not None:
-            await status.remove()
+        await status.remove()
         await cl.Message(content=f"⚠️ Something went wrong while investigating: `{exc}`").send()
+        return
+
+    await status.remove()
+    if answer.strip():
+        await cl.Message(content=answer, author="InfraPilot").send()
+    if usage["input"] or usage["output"]:
+        await cl.Message(
+            content=(
+                f"🔢 *{usage['input']:,} input tokens "
+                f"({usage['cached']:,} cached) · {usage['output']:,} output*"
+            ),
+            author="InfraPilot",
+        ).send()
