@@ -7,7 +7,6 @@ repeat — with prompt caching and a hard iteration guard. Read-only by construc
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -87,9 +86,8 @@ class AgentLoop:
 
             if stop == "tool_use":
                 tool_blocks = [b for b in resp.content if getattr(b, "type", None) == "tool_use"]
-                results = await asyncio.gather(
-                    *(self._dispatch(block, on_event) for block in tool_blocks)
-                )
+                # Sequential dispatch so the tool steps render one-by-one in a clean order.
+                results = [await self._dispatch(block, on_event) for block in tool_blocks]
                 messages.append({"role": "user", "content": results})
                 continue
 

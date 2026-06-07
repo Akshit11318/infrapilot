@@ -46,7 +46,15 @@ Structure a root-cause answer as:
 4. **Confidence** — and what would raise it.
 Keep it focused: use the smallest tool queries that answer the question (prefer a bounded
 log tail), and follow the relevant skill playbook below when one applies. For simple
-non-diagnostic questions, answer directly without tools."""
+non-diagnostic questions, answer directly without tools.
+
+## Be concise
+Keep answers short and skimmable. Lead with a one-line root cause; keep evidence to the few
+fields/log lines that actually prove it. Do NOT enumerate or build a big table of every
+healthy/normal workload — summarise the healthy ones in a single sentence (e.g. "the other
+11 containers are healthy") and spend the response on what's actually wrong. Avoid large
+tables unless the user explicitly asks for one. Prefer a few tight sentences over headings
+when the answer is simple."""
 
 
 def _frozen_block(all_skills: list[Skill]) -> str:

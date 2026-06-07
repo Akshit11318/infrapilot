@@ -97,26 +97,18 @@ async def on_message(message: cl.Message) -> None:
 
     history: list[dict[str, Any]] = cl.user_session.get("history") or []
     steps: dict[str, cl.Step] = {}
-    # One message per assistant turn. Reset it when a tool call starts so the tool Step —
-    # and the post-tool answer — render in chronological order (answer AFTER the tool call),
-    # instead of one bubble created at the first token sitting above every step.
-    current_msg: Any = None
-
-    async def _finalize() -> None:
-        nonlocal current_msg
-        if current_msg is not None:
-            await current_msg.update()
-            current_msg = None
+    # Show tool steps live, but hold the prose: buffer text and reset it whenever a new tool
+    # batch starts, so only the FINAL answer (text after the last tool call) is rendered —
+    # once, after all tools complete. No token streaming -> a clean, synchronous result.
+    answer = ""
+    status: Any = None
 
     async def on_event(event: object) -> None:
-        nonlocal current_msg
+        nonlocal answer, status
         if isinstance(event, TextDelta):
-            if current_msg is None:
-                current_msg = cl.Message(content="", author="InfraPilot")
-                await current_msg.send()
-            await current_msg.stream_token(event.text)
+            answer += event.text
         elif isinstance(event, ToolCallStart):
-            await _finalize()
+            answer = ""  # discard inter-step narration; keep only the final answer
             step = cl.Step(name=_tool_label(event.name, event.arguments), type="tool")
             step.input = json.dumps(event.arguments, indent=2) if event.arguments else "{}"
             await step.send()
@@ -131,9 +123,13 @@ async def on_message(message: cl.Message) -> None:
         elif isinstance(event, Notice):
             await cl.Message(content=event.message, author="InfraPilot").send()
         elif isinstance(event, Done):
+            if status is not None:
+                await status.remove()
+                status = None
+            if answer.strip():
+                await cl.Message(content=answer, author="InfraPilot").send()
             total_in = event.input_tokens + event.cache_read_tokens
             if total_in or event.output_tokens:
-                await _finalize()
                 await cl.Message(
                     content=(
                         f"🔢 *{total_in:,} input tokens "
@@ -143,12 +139,16 @@ async def on_message(message: cl.Message) -> None:
                     author="InfraPilot",
                 ).send()
 
+    # Blinking "working" indicator (orange caret) shown until the answer is ready.
+    status = cl.Message(
+        content='<span class="ip-blink">▍ investigating…</span>', author="InfraPilot"
+    )
+    await status.send()
     try:
         new_history = await loop.run(message.content, history, on_event)
         cl.user_session.set("history", new_history)
     except Exception as exc:  # noqa: BLE001 - report instead of dropping the turn
         log.warning("agent run failed", error=str(exc))
+        if status is not None:
+            await status.remove()
         await cl.Message(content=f"⚠️ Something went wrong while investigating: `{exc}`").send()
-        return
-
-    await _finalize()

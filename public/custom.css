@@ -9,13 +9,13 @@
   --primary-foreground: 0 0% 100%;
 }
 
-/* Geist for UI/prose. */
+/* Geist for UI/prose, a bit smaller/denser. */
 #root,
 #root * {
   font-family: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important;
 }
 #root {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 /* JetBrains Mono for code, logs, and inline field values (exit_code=137, etc.). */
@@ -27,7 +27,15 @@
 #root [class*='code'],
 #root [class*='mono'] {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
-  font-size: 13px;
+  font-size: 12px;
+}
+
+/* Blinking "working" caret (terminal style). */
+@keyframes ip-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+.ip-blink {
+  color: #f59e0b;
+  font-weight: 600;
+  animation: ip-blink 1s steps(2, end) infinite;
 }
 
 /* Hide the external "Built with Chainlit" branding/watermark. */
