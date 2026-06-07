@@ -9,7 +9,9 @@
 <script>
   window.addEventListener("load", function () {
     if (window.mountChainlitWidget) {
-      window.mountChainlitWidget({ chainlitServer: "/chat" });
+      // Must be an absolute URL — the widget does `new URL(chainlitServer)`.
+      // Single origin, so derive it from the current page.
+      window.mountChainlitWidget({ chainlitServer: window.location.origin + "/chat" });
     }
   });
 </script>
