@@ -27,7 +27,7 @@ services:
     env_file: .env
     environment:
       # Talk to Portainer over the compose network; cache the minted API key on a volume.
-      INFRAPILOT_PORTAINER_URL: "https://portainer:9443"
+      INFRAPILOT_PORTAINER_URL: "http://portainer:9000"
       INFRAPILOT_STATE_DIR: "/data"
     depends_on:
       - portainer
