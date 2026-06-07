@@ -1,0 +1,19 @@
+# Reads /dev/zero into memory; the 32Mi limit forces an OOM kill -> reason OOMKilled.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: oom-pod
+  namespace: infrapilot-lab
+  labels:
+    app.kubernetes.io/part-of: infrapilot-lab
+spec:
+  restartPolicy: Never
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "tail /dev/zero"]
+      resources:
+        limits:
+          memory: "32Mi"
+        requests:
+          memory: "16Mi"

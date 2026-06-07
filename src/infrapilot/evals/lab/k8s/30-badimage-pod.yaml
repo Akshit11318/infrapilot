@@ -1,0 +1,13 @@
+# References a tag that does not exist -> ImagePullBackOff / ErrImagePull.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: badimage-pod
+  namespace: infrapilot-lab
+  labels:
+    app.kubernetes.io/part-of: infrapilot-lab
+spec:
+  restartPolicy: Always
+  containers:
+    - name: app
+      image: nginx:this-tag-does-not-exist-9999

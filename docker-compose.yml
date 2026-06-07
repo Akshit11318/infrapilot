@@ -1,0 +1,58 @@
+# InfraPilot full stack: Portainer (substrate + main UI) + the InfraPilot app + nginx
+# (single-origin reverse proxy that injects the copilot bubble into Portainer's page).
+#
+# Purely ADDITIVE and isolated: this creates new containers/volumes on the "infrapilot"
+# network and never stops, removes, or prunes any existing host containers or images.
+name: infrapilot
+
+services:
+  portainer:
+    image: portainer/portainer-ce:2.39.3
+    container_name: infrapilot-portainer
+    # No admin password flag needed: the InfraPilot app self-initialises the admin via the
+    # API on first start (POST /api/users/admin/init) using INFRAPILOT_PORTAINER_ADMIN_PASSWORD.
+    volumes:
+      - portainer_data:/data
+      # Read-only intent; the agent only issues GET calls. Portainer reads the local Docker.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [infrapilot]
+    restart: unless-stopped
+    # Uncomment to reach Portainer directly for debugging (nginx already fronts it on 8080):
+    # ports:
+    #   - "9443:9443"
+
+  infrapilot:
+    build: .
+    container_name: infrapilot-app
+    env_file: .env
+    environment:
+      # Talk to Portainer over the compose network; cache the minted API key on a volume.
+      INFRAPILOT_PORTAINER_URL: "https://portainer:9443"
+      INFRAPILOT_STATE_DIR: "/data"
+    depends_on:
+      - portainer
+    volumes:
+      - infrapilot_state:/data
+    networks: [infrapilot]
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: infrapilot-nginx
+    ports:
+      - "8080:80"  # the ONLY published port; open http://localhost:8080
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - portainer
+      - infrapilot
+    networks: [infrapilot]
+    restart: unless-stopped
+
+volumes:
+  portainer_data:
+  infrapilot_state:
+
+networks:
+  infrapilot:
+    name: infrapilot

@@ -1,0 +1,16 @@
+.git
+.venv
+__pycache__
+*.pyc
+.env
+.infrapilot_state*
+.ruff_cache
+.mypy_cache
+.pytest_cache
+node_modules
+eval-report.md
+.chainlit/translations
+.files
+dist
+build
+*.egg-info

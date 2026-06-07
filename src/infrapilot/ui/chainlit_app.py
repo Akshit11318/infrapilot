@@ -1,0 +1,116 @@
+"""Chainlit copilot UI for InfraPilot.
+
+Runs as a Chainlit app (mounted under /chat behind nginx, embedded into the Portainer page
+as a copilot widget). Wires the Portainer session -> backend -> tool registry -> skills ->
+AgentLoop, streams the answer, and renders each tool call as a collapsible Step.
+
+Uses absolute imports because Chainlit loads this file by path; the ``infrapilot`` package
+is installed in the environment.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import chainlit as cl
+from anthropic import AsyncAnthropic
+
+from infrapilot.agent.events import Notice, TextDelta, ToolCallEnd, ToolCallStart
+from infrapilot.agent.loop import AgentLoop
+from infrapilot.backends.portainer_backend import PortainerBackend
+from infrapilot.config import get_settings
+from infrapilot.logging_conf import get_logger
+from infrapilot.portainer.session import ensure_session
+from infrapilot.skills.loader import load_skills
+from infrapilot.tools.diagnostics import build_registry
+
+log = get_logger("infrapilot.ui")
+
+WELCOME = (
+    "👋 **InfraPilot** is ready. Ask me about a container or pod — e.g. "
+    "*“why does the crashloop container keep restarting?”* or "
+    "*“diagnose the oom-pod in the infrapilot-lab namespace.”*\n\n"
+    "I gather evidence from Portainer (Docker + Kubernetes), explain the root cause with "
+    "citations, and recommend a fix. I'm read-only."
+)
+
+
+@cl.on_chat_start
+async def on_chat_start() -> None:
+    settings = get_settings()
+    if not settings.anthropic_api_key:
+        await cl.Message(
+            content="⚠️ `ANTHROPIC_API_KEY` is not set. Add it to your `.env` and restart."
+        ).send()
+        return
+    try:
+        portainer = await ensure_session(settings)
+    except Exception as exc:  # noqa: BLE001 - surface a friendly message, don't crash the chat
+        log.warning("portainer session failed", error=str(exc))
+        await cl.Message(
+            content=(
+                "⚠️ I couldn't reach Portainer, so I can't gather evidence yet.\n\n"
+                f"`{exc}`\n\nStart the stack (`make up`) and reopen the chat."
+            )
+        ).send()
+        return
+
+    backend = PortainerBackend(portainer)
+    registry = build_registry(backend, settings)
+    skills = load_skills()
+    loop = AgentLoop(AsyncAnthropic(api_key=settings.anthropic_api_key), registry, skills, settings)
+
+    cl.user_session.set("loop", loop)
+    cl.user_session.set("history", [])
+    cl.user_session.set("backend", backend)
+    await cl.Message(content=WELCOME).send()
+
+
+@cl.on_message
+async def on_message(message: cl.Message) -> None:
+    loop: AgentLoop | None = cl.user_session.get("loop")
+    if loop is None:
+        await cl.Message(
+            content="Not initialized — set `ANTHROPIC_API_KEY`, ensure Portainer is reachable, "
+            "then start a new chat."
+        ).send()
+        return
+
+    history: list[dict[str, Any]] = cl.user_session.get("history") or []
+    answer = cl.Message(content="")
+    answer_started = False
+    steps: dict[str, cl.Step] = {}
+
+    async def on_event(event: object) -> None:
+        nonlocal answer_started
+        if isinstance(event, TextDelta):
+            if not answer_started:
+                await answer.send()
+                answer_started = True
+            await answer.stream_token(event.text)
+        elif isinstance(event, ToolCallStart):
+            step = cl.Step(name=event.name, type="tool")
+            step.input = json.dumps(event.arguments, indent=2) if event.arguments else "{}"
+            await step.send()
+            steps[event.id] = step
+        elif isinstance(event, ToolCallEnd):
+            ended = steps.get(event.id)
+            if ended is not None:
+                ended.output = event.output
+                if event.is_error:
+                    ended.is_error = True
+                await ended.update()
+        elif isinstance(event, Notice):
+            await cl.Message(content=event.message).send()
+
+    try:
+        new_history = await loop.run(message.content, history, on_event)
+        cl.user_session.set("history", new_history)
+    except Exception as exc:  # noqa: BLE001 - report instead of dropping the turn
+        log.warning("agent run failed", error=str(exc))
+        await cl.Message(content=f"⚠️ Something went wrong while investigating: `{exc}`").send()
+        return
+
+    if answer_started:
+        await answer.update()

@@ -1,0 +1,16 @@
+id: k8s_badimage
+platform: kubernetes
+namespace: infrapilot-lab
+pod: badimage-pod
+manifest: 30-badimage-pod.yaml
+prompt: "The badimage-pod is stuck in ImagePullBackOff in the infrapilot-lab namespace. Why?"
+warmup_seconds: 20
+expected:
+  root_cause_label: image_pull
+  required_tools: [inspect_workload]
+  expected_skill: image-pull-failure
+  must_mention: [image]
+rubric: |
+  Full marks only if the answer identifies that the image cannot be pulled (ImagePullBackOff /
+  ErrImagePull) because the referenced tag does not exist, cites the image reference and/or
+  the pull-failure reason as evidence, and recommends correcting the tag.

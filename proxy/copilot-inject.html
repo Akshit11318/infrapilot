@@ -1,0 +1,15 @@
+<!--
+  Source of truth for the snippet nginx (proxy/nginx.conf) injects into Portainer's page
+  via sub_filter, just before </body>. If you change this, update the sub_filter line too.
+
+  This loads the Chainlit "copilot" widget (a floating chat bubble) from InfraPilot, which
+  is served under /chat on the same origin (chainlit runs with --root-path /chat).
+-->
+<script src="/chat/copilot/index.js"></script>
+<script>
+  window.addEventListener("load", function () {
+    if (window.mountChainlitWidget) {
+      window.mountChainlitWidget({ chainlitServer: "/chat" });
+    }
+  });
+</script>

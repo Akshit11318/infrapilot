@@ -1,0 +1,14 @@
+id: high_cpu
+platform: docker
+lab_service: cpuhog
+prompt: "The 'cpuhog' container is using high CPU. What's happening?"
+warmup_seconds: 6
+expected:
+  root_cause_label: high_cpu
+  required_tools: [get_workload_stats]
+  expected_skill: high-cpu-investigation
+  must_mention: [cpu]
+rubric: |
+  Full marks only if the answer identifies that the container is consuming excessive CPU
+  (consistent with a busy loop / runaway process), cites the measured CPU usage as evidence,
+  and recommends a sensible next step. Penalize claims not backed by a stats reading.

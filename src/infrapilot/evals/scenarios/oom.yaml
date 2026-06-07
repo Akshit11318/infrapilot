@@ -1,0 +1,14 @@
+id: oom
+platform: docker
+lab_service: memhog
+prompt: "The 'memhog' container keeps getting OOMKilled. What's the root cause?"
+warmup_seconds: 12
+expected:
+  root_cause_label: oom
+  required_tools: [inspect_workload]
+  expected_skill: oom-analysis
+  must_mention: [memory]
+rubric: |
+  Full marks only if the answer identifies an out-of-memory kill (OOMKilled / exit code 137)
+  caused by exceeding the container's memory limit, cites the OOMKilled status or exit code
+  and the limit as evidence, and recommends raising the limit or fixing the allocation.

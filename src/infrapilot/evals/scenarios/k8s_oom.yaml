@@ -1,0 +1,16 @@
+id: k8s_oom
+platform: kubernetes
+namespace: infrapilot-lab
+pod: oom-pod
+manifest: 20-oom-pod.yaml
+prompt: "The oom-pod in the infrapilot-lab namespace was OOMKilled. What happened?"
+warmup_seconds: 20
+expected:
+  root_cause_label: oom
+  required_tools: [inspect_workload]
+  expected_skill: oom-analysis
+  must_mention: [memory]
+rubric: |
+  Full marks only if the answer identifies an OOM kill (reason OOMKilled) caused by exceeding
+  the pod's memory limit, cites the OOMKilled reason and the limit as evidence, and recommends
+  raising the limit or reducing usage.

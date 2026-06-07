@@ -1,0 +1,16 @@
+id: k8s_crashloop
+platform: kubernetes
+namespace: infrapilot-lab
+pod: crashloop-pod
+manifest: 10-crashloop-pod.yaml
+prompt: "The crashloop-pod keeps restarting (CrashLoopBackOff) in the infrapilot-lab namespace. Why?"
+warmup_seconds: 20
+expected:
+  root_cause_label: crashloop
+  required_tools: [inspect_workload, get_workload_logs]
+  expected_skill: diagnose-crashloop
+  must_mention: [crashloop]
+rubric: |
+  Full marks only if the answer identifies a CrashLoopBackOff caused by the container exiting
+  non-zero, cites the reason/restartCount and/or a failing log line as evidence, and
+  recommends a concrete fix.

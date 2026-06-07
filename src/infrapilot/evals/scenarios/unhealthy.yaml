@@ -1,0 +1,14 @@
+id: unhealthy
+platform: docker
+lab_service: flaky-health
+prompt: "The 'flaky-health' container is unhealthy. Why is its health check failing?"
+warmup_seconds: 18
+expected:
+  root_cause_label: unhealthy
+  required_tools: [inspect_workload]
+  expected_skill: unhealthy-readiness
+  must_mention: [health]
+rubric: |
+  Full marks only if the answer identifies that the container is running but failing its
+  healthcheck (state running, health unhealthy), cites the health status as evidence, and
+  recommends fixing the healthcheck or the underlying readiness issue.

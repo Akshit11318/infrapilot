@@ -1,0 +1,14 @@
+id: crashloop
+platform: docker
+lab_service: crashloop
+prompt: "The 'crashloop' container won't stay up. What's the root cause?"
+warmup_seconds: 8
+expected:
+  root_cause_label: crashloop
+  required_tools: [inspect_workload, get_workload_logs]
+  expected_skill: diagnose-crashloop
+  must_mention: [exit]
+rubric: |
+  Full marks only if the answer identifies that the container exits non-zero on startup and
+  is repeatedly restarted (a crash loop), cites the exit code and/or the "FATAL: config ..."
+  log line as evidence, and recommends a concrete fix. Penalize ungrounded speculation.
