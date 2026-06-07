@@ -94,11 +94,17 @@ async def _auth(http: httpx.AsyncClient, settings: Settings) -> str:
 
 async def _mint_api_key(http: httpx.AsyncClient, settings: Settings, jwt: str) -> str:
     auth = {"Authorization": f"Bearer {jwt}"}
+    # This authenticated GET both tells us our user id AND returns the CSRF token (and sets
+    # the _gorilla_csrf cookie). Portainer requires that token on the token-mint POST.
     me = await http.get("/api/users/me", headers=auth)
     user_id = me.json().get("Id", 1) if me.status_code == 200 else 1
+    csrf = me.headers.get("X-Csrf-Token") or me.headers.get("x-csrf-token") or ""
+    headers = {**auth}
+    if csrf:
+        headers["X-CSRF-Token"] = csrf
     resp = await http.post(
         f"/api/users/{user_id}/tokens",
-        headers=auth,
+        headers=headers,
         json={"description": "infrapilot", "password": settings.portainer_admin_password},
     )
     if resp.status_code not in (200, 201):
@@ -129,7 +135,10 @@ async def ensure_session(
     key_path = _key_file(settings)
     cached = _read_cached(key_path)
 
-    async with httpx.AsyncClient(base_url=base, verify=verify, timeout=20.0) as http:
+    # Portainer's CSRF protection rejects state-changing POSTs (e.g. minting an API token)
+    # without a same-origin Referer header, so set one on the bootstrap client.
+    headers = {"Referer": f"{base}/"}
+    async with httpx.AsyncClient(base_url=base, verify=verify, timeout=20.0, headers=headers) as http:
         await _wait_until_up(http, retries=retries, delay=delay)
         if cached and await _key_works(http, cached):
             log.info("reusing cached portainer api key")
