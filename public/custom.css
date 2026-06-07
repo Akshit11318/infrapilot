@@ -1,6 +1,6 @@
 /* InfraPilot chat theme (loaded by Chainlit via [UI].custom_css). */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 /* Blue primary accent (shadcn HSL triplets). */
 :root,
@@ -9,13 +9,25 @@
   --primary-foreground: 0 0% 100%;
 }
 
-/* A nicer, slightly smaller font across the app. */
+/* Geist for UI/prose. */
 #root,
 #root * {
-  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important;
+  font-family: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important;
 }
 #root {
   font-size: 14px;
+}
+
+/* JetBrains Mono for code, logs, and inline field values (exit_code=137, etc.). */
+#root code,
+#root pre,
+#root kbd,
+#root samp,
+#root tt,
+#root [class*='code'],
+#root [class*='mono'] {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 13px;
 }
 
 /* Hide the external "Built with Chainlit" branding/watermark. */

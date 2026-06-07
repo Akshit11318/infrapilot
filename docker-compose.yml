@@ -43,7 +43,7 @@ services:
       - "8080:80"  # the ONLY published port; open http://localhost:8080
     volumes:
       - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./proxy/inject.js:/etc/nginx/inject.js:ro
+      - ./proxy/shell.html:/usr/share/nginx/html/shell.html:ro
     depends_on:
       - portainer
       - infrapilot
